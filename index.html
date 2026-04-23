@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Zuma SKU Search</title>
+<style>
+:root {
+  --accent: #00E273; --accent-dark: #00c463; --accent-soft: rgba(0,226,115,0.12);
+  --navy: #002A3A; --navy-soft: rgba(0,42,58,0.06);
+  --gold: #D4A24C; --gold-soft: rgba(212,162,76,0.18);
+  --bg: #f6f7f9; --card: #ffffff;
+  --border: #e5e7eb; --border-soft: #f1f5f9;
+  --muted: #f8fafc;
+  --fg: #0f172a; --fg-muted: #1f2937; --fg-soft: #334155;
+  --danger: #ef4444; --warning: #f59e0b;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 2px 6px rgba(0,0,0,0.05);
+  --radius: 4px; --radius-sm: 3px; --radius-pill: 999px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+  font-size: 14px; color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased;
+}
+.tabular { font-variant-numeric: tabular-nums; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,42,58,0.25); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,42,58,0.45); }
+.top-strip { height: 3px; background: linear-gradient(90deg, var(--navy) 0%, var(--navy) 35%, var(--accent) 100%); }
+.shell { max-width: 1700px; margin: 0 auto; padding: 18px 22px 40px; }
+
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--navy); padding: 12px 16px;
+  border-radius: var(--radius); margin-bottom: 12px;
+  color: #fff; gap: 14px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  width: 28px; height: 28px; background: var(--accent);
+  border-radius: 6px 6px 18px 6px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--navy); font-weight: 900; font-size: 14px; letter-spacing: -0.04em;
+}
+.brand-title { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; color: #fff; }
+.brand-sub { font-size: 10px; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 0.14em; margin-top: 1px; }
+.header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pill {
+  font-size: 10px; background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.75);
+  padding: 4px 10px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.pill strong { color: #fff; font-weight: 600; }
+
+.filter-bar {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px;
+  display: flex; gap: 8px; align-items: stretch; position: relative; box-shadow: var(--shadow-sm);
+}
+.search-wrap { flex: 1; position: relative; }
+.search-input {
+  width: 100%; font: inherit; font-size: 13px;
+  padding: 9px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--card); outline: none;
+  color: var(--fg); transition: border-color 0.15s;
+}
+.search-input:focus { border-color: var(--accent); }
+
+.btn {
+  font: inherit; font-size: 12px; font-weight: 600;
+  padding: 8px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--card);
+  color: var(--fg-muted); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: all 0.15s; white-space: nowrap;
+}
+.btn:hover { background: var(--muted); color: var(--fg); }
+.btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+.btn-primary:hover { background: #003c53; color: #fff; }
+
+.autocomplete {
+  position: absolute; top: 100%; left: 12px; right: 180px; margin-top: 4px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.10);
+  max-height: 340px; overflow-y: auto; z-index: 50;
+}
+.autocomplete[hidden] { display: none; }
+.ac-item {
+  padding: 8px 12px; border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  font-size: 12px; transition: background 0.1s;
+}
+.ac-item:hover { background: var(--muted); }
+.ac-code {
+  background: var(--navy); color: #fff; padding: 3px 8px;
+  border-radius: var(--radius-sm); font-size: 11px; font-weight: 700;
+  font-family: ui-monospace, monospace; white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.ac-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.ac-meta { font-size: 10.5px; color: var(--fg-soft); white-space: nowrap; }
+.ac-hi { background: var(--gold-soft); color: var(--fg); border-radius: 2px; padding: 0 2px; font-weight: 700; }
+
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px;
+}
+@media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+.kpi-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 11px 14px 10px;
+  box-shadow: var(--shadow-sm);
+  display: flex; flex-direction: column; gap: 4px;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.kpi-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.kpi-card.kpi-primary {
+  background: linear-gradient(180deg, var(--navy) 0%, #003c53 100%);
+  border-color: var(--navy); color: #fff;
+}
+.kpi-card.kpi-primary .kpi-label { color: rgba(255,255,255,0.6); }
+.kpi-card.kpi-primary .kpi-value { color: #fff; }
+.kpi-card.kpi-primary .kpi-sub { color: rgba(255,255,255,0.55); }
+.kpi-label { font-size: 9px; font-weight: 700; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.15em; }
+.kpi-value-wrap { display: inline-block; padding-bottom: 4px; border-bottom: 2px solid var(--accent); margin-bottom: 1px; }
+.kpi-value { font-size: 15px; font-weight: 700; color: var(--fg); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 10px; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+.card-header {
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.card-title { font-size: 10px; font-weight: 700; color: var(--fg); text-transform: uppercase; letter-spacing: 0.15em; }
+.card-meta { font-size: 11px; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+
+.result-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
+.result-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); }
+.result-kode { background: var(--navy); color: #fff; padding: 4px 11px; border-radius: var(--radius-sm); font-weight: 700; font-size: 12px; font-family: ui-monospace, monospace; letter-spacing: 0.03em; }
+.result-name { font-weight: 600; color: var(--fg); font-size: 14px; }
+.result-tag { font-size: 11px; color: var(--fg-soft); background: var(--muted); padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+.result-total { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--navy); background: var(--accent-soft); padding: 4px 10px; border-radius: var(--radius-sm); }
+
+.table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .table-grid { grid-template-columns: 1fr; } }
+.table-block { }
+.table-block-title { font-size: 10px; font-weight: 700; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 6px; }
+.table-block-title.empty { color: var(--fg-soft); opacity: 0.55; }
+.table-wrap { max-height: 280px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+table.data { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+table.data thead tr { background: var(--navy); }
+table.data th { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.9); padding: 7px 8px; text-align: left; white-space: nowrap; position: sticky; top: 0; }
+table.data th.right { text-align: right; }
+table.data th.center { text-align: center; }
+table.data td { padding: 6px 8px; border-bottom: 1px solid var(--border-soft); }
+table.data td.right { text-align: right; font-variant-numeric: tabular-nums; }
+table.data td.center { text-align: center; font-variant-numeric: tabular-nums; }
+table.data td.strong { font-weight: 600; color: var(--fg); }
+table.data tbody tr:nth-child(even) { background: #fafbfc; }
+table.data tbody tr:hover { background: var(--muted); }
+table.data tfoot td { background: var(--navy-soft); font-weight: 700; color: var(--navy); border-top: 2px solid var(--navy); padding: 7px 8px; }
+
+.empty-state { padding: 80px 20px; text-align: center; color: var(--fg-soft); font-size: 13px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--card); }
+.empty-state .icon { font-size: 26px; opacity: 0.35; margin-bottom: 10px; }
+.empty-state .title { font-size: 13px; font-weight: 600; color: var(--fg-muted); margin-bottom: 4px; }
+.empty-state .sub { font-size: 11.5px; color: var(--fg-soft); max-width: 420px; margin: 0 auto; line-height: 1.5; }
+
+#api-loading-overlay { position: fixed; inset: 0; background: rgba(246,247,249,0.97); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+.spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 14px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#loadingProgressWrap { width: 240px; height: 4px; background: var(--border); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+#loadingProgressBar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--navy), var(--accent)); transition: width 0.4s ease; }
+#loadingStatus { font-size: 11.5px; color: var(--fg-muted); margin-top: 8px; font-weight: 500; }
+#loadingPercent { font-size: 10px; color: var(--fg-soft); margin-top: 3px; font-weight: 600; letter-spacing: 0.05em; }
+
+.footer { display: flex; align-items: center; gap: 8px; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--border); font-size: 10px; color: var(--fg-muted); }
+.footer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 12px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<div id="api-loading-overlay">
+  <div class="spinner"></div>
+  <div style="font-weight:600;font-size:12px;color:var(--fg);">Memuat data</div>
+  <div id="loadingProgressWrap"><div id="loadingProgressBar"></div></div>
+  <div id="loadingStatus">Menghubungi server…</div>
+  <div id="loadingPercent">0%</div>
+</div>
+
+<div class="top-strip"></div>
+
+<div class="shell">
+
+  <header class="header">
+    <div class="brand">
+      <div class="brand-mark">Z</div>
+      <div>
+        <div class="brand-title">Zuma SKU Search</div>
+        <div class="brand-sub">Cross-entity · Warehouse · Retail · Consignment</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="pill">Data per <strong id="data-snapshot-date">—</strong></span>
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <div class="search-wrap">
+      <input type="text" id="skuInput" class="search-input"
+        placeholder="Cari SKU · Kode Kecil · Nama Barang (min. 2 karakter)"
+        autocomplete="off"
+        oninput="onSkuInput(this.value)"
+        onkeydown="if(event.key==='Enter'){ hideAutocomplete(); runSearch(); }"
+        onblur="setTimeout(hideAutocomplete, 180)">
+      <div id="skuAutocomplete" class="autocomplete" hidden></div>
+    </div>
+    <button class="btn btn-primary" onclick="hideAutocomplete(); runSearch()">Search</button>
+    <button class="btn" onclick="clearSearch()">Clear</button>
+  </div>
+
+  <div id="skuSummary" hidden></div>
+
+  <div id="skuResults">
+    <div class="empty-state">
+      <div class="icon">⌕</div>
+      <div class="title">Cari SKU lintas entity</div>
+      <div class="sub">Masukkan SKU, Kode Kecil, atau Nama Barang. Hasil mencakup DDD · LJBB · MBB · UBB untuk Warehouse, Retail, dan Consignment.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="footer-dot"></span>
+    <span>Sumber data: <strong style="color:var(--fg)">srv1346756.hstgr.cloud</strong> · Dipisahkan dari stock-inventory-dashboard</span>
+  </div>
+
+</div>
+
+<script>
+const API_BASE = 'https://srv1346756.hstgr.cloud';
+const API_KEY = '97d25067-a2ca-44ba-ac5b-61539b627271';
+
+async function fetchAPI(path) {
+    const res = await fetch(API_BASE + path, { headers: { 'X-API-Key': API_KEY } });
+    if (!res.ok) throw new Error('API error ' + res.status + ' for ' + path);
+    return res.json();
+}
+
+let allData = {};
+let consignmentStockData = { data: [] };
+let storeAreaMap = {};
+
+async function loadDashboardData() {
+    const overlay = document.getElementById('api-loading-overlay');
+    if (overlay) overlay.style.display = 'flex';
+    var total = 3, done = 0;
+    function progress(label) {
+        done++;
+        var pct = Math.round((done/total)*100);
+        var bar = document.getElementById('loadingProgressBar');
+        var pctEl = document.getElementById('loadingPercent');
+        var st = document.getElementById('loadingStatus');
+        if (bar) bar.style.width = pct + '%';
+        if (pctEl) pctEl.textContent = pct + '%';
+        if (st) st.textContent = label;
+    }
+    function trackFetch(url, label, fallback) {
+        return fetchAPI(url).then(d=>{progress(label);return d;}).catch(()=>{progress(label);return fallback;});
+    }
+    try {
+        const [stockData, consigData, storeAreas] = await Promise.all([
+            trackFetch('/api/stock', 'Data stok dimuat…', {}),
+            trackFetch('/api/stock/consignment', 'Stok konsinyasi dimuat…', { data: [] }),
+            trackFetch('/api/store-areas', 'Data area dimuat…', {}),
+        ]);
+        allData = stockData || {};
+        consignmentStockData = consigData && consigData.data ? consigData : { data: [] };
+        storeAreaMap = storeAreas || {};
+        const meta = allData['_meta'] || {};
+        if (meta.snapshot_date) {
+            const d = new Date(meta.snapshot_date + 'T00:00:00');
+            const el = document.getElementById('data-snapshot-date');
+            if (el) el.textContent = d.toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
+        }
+        if (overlay) overlay.style.display = 'none';
+    } catch (err) {
+        console.error('Load failed:', err);
+        var st = document.getElementById('loadingStatus');
+        if (st) { st.textContent = 'Gagal memuat data: ' + err.message; st.style.color = 'var(--danger)'; }
+    }
+}
+
+function getAreaFromStore(storeName) {
+    if (!storeName) return '—';
+    var s = String(storeName).toLowerCase().trim();
+    var upper = String(storeName).toUpperCase();
+    if (upper.indexOf('WAREHOUSE') !== -1 || upper.indexOf('GUDANG') !== -1) {
+        if (upper.indexOf('BALI') !== -1 || upper.indexOf('GATSU') !== -1) return 'Bali';
+        if (upper.indexOf('JAKARTA') !== -1 || upper.indexOf('PLUIT') !== -1) return 'Jakarta';
+        if (upper.indexOf('PUSAT') !== -1) return 'Jawa Timur';
+        return 'Jawa Timur';
+    }
+    if (storeAreaMap[s]) return storeAreaMap[s];
+    for (var key in storeAreaMap) {
+        if (s.indexOf(key) !== -1 || key.indexOf(s) !== -1) return storeAreaMap[key];
+    }
+    return '—';
+}
+
+function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmt(n) { return Number(n || 0).toLocaleString('id-ID'); }
+
+// === AUTOCOMPLETE ===
+var _acTimer = null;
+
+function onSkuInput(val) {
+    clearTimeout(_acTimer);
+    var q = val.trim().toLowerCase();
+    if (q.length < 3) { hideAutocomplete(); return; }
+    _acTimer = setTimeout(function() { showAutocomplete(q); }, 220);
+}
+
+function hideAutocomplete() {
+    var dd = document.getElementById('skuAutocomplete');
+    if (dd) { dd.hidden = true; dd.innerHTML = ''; }
+}
+
+function showAutocomplete(query) {
+    var dd = document.getElementById('skuAutocomplete');
+    if (!dd) return;
+    var seen = {}, suggestions = [];
+    var maxSugg = 15;
+
+    function addItem(item) {
+        if (suggestions.length >= maxSugg) return;
+        var kk = (item.kode_kecil || '').toLowerCase();
+        var sku = (item.sku || '').toLowerCase();
+        var name = (item.name || '').toLowerCase();
+        var kode = (item.kode || '').toLowerCase();
+        if (kk.indexOf(query) < 0 && sku.indexOf(query) < 0 && name.indexOf(query) < 0 && kode.indexOf(query) < 0) return;
+        var key = (item.kode_kecil || item.sku || '').toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        suggestions.push({ kode_kecil: item.kode_kecil || '', kode: item.kode || '', name: item.name || '', size: item.size || '', series: item.series || '' });
+    }
+
+    var entities = ['DDD','LJBB','MBB','UBB'];
+    for (var ei = 0; ei < entities.length && suggestions.length < maxSugg; ei++) {
+        var ent = entities[ei];
+        if (!allData[ent]) continue;
+        var types = ['warehouse','retail'];
+        for (var ti = 0; ti < types.length && suggestions.length < maxSugg; ti++) {
+            var items = allData[ent][types[ti]];
+            if (!items) continue;
+            for (var ii = 0; ii < items.length && suggestions.length < maxSugg; ii++) addItem(items[ii]);
+        }
+    }
+    if (consignmentStockData && consignmentStockData.data) {
+        for (var ci = 0; ci < consignmentStockData.data.length && suggestions.length < maxSugg; ci++) addItem(consignmentStockData.data[ci]);
+    }
+
+    if (suggestions.length === 0) { dd.hidden = true; return; }
+
+    function highlight(text) {
+        var t = String(text);
+        var idx = t.toLowerCase().indexOf(query);
+        if (idx === -1) return escHtml(t);
+        return escHtml(t.substring(0, idx)) + '<span class="ac-hi">' + escHtml(t.substring(idx, idx+query.length)) + '</span>' + escHtml(t.substring(idx+query.length));
+    }
+
+    var h = suggestions.map(function(s) {
+        var displayKode = (s.kode_kecil || s.kode || '').toUpperCase();
+        return '<div class="ac-item" onmousedown="selectSuggestion(\'' + displayKode.replace(/\'/g,"\\'") + '\')">' +
+            '<div class="ac-code">' + highlight(displayKode) + '</div>' +
+            '<div class="ac-name">' + highlight(s.name) + '</div>' +
+            '<div class="ac-meta">' + escHtml(s.series || '') + (s.size ? ' · Size ' + escHtml(s.size) : '') + '</div>' +
+            '</div>';
+    }).join('');
+    dd.innerHTML = h;
+    dd.hidden = false;
+}
+
+function selectSuggestion(kode) {
+    var input = document.getElementById('skuInput');
+    if (input) input.value = kode;
+    hideAutocomplete();
+    runSearch();
+}
+
+// === SEARCH ===
+function runSearch() {
+    var input = document.getElementById('skuInput');
+    if (!input) return;
+    var query = input.value.trim().toLowerCase();
+    if (query.length < 2) { alert('Masukkan minimal 2 karakter untuk pencarian'); return; }
+
+    var results = {};
+    if (!allData || typeof allData !== 'object') {
+        var r = document.getElementById('skuResults');
+        if (r) r.innerHTML = '<div class="alert-error">Data belum selesai dimuat. Tunggu sebentar lalu coba lagi.</div>';
+        return;
+    }
+
+    function ensureKey(item) {
+        var key = item.kode_kecil || item.sku || 'unknown';
+        if (!results[key]) {
+            results[key] = {
+                kode_kecil: item.kode_kecil || '', kode: item.kode || '',
+                name: item.name || '', sku: item.sku || '',
+                series: item.series || '', tipe: item.tipe || '', size: item.size || '',
+                gender: item.gender || '', color: item.color || '', tier: item.tier || '',
+                warehouse: {}, retail: {}, consignment: {},
+                warehouseTotal: 0, retailTotal: 0, consignmentTotal: 0,
+                warehouseStores: {}, retailStores: {}, consignmentStores: {}
+            };
+        }
+        return results[key];
+    }
+
+    function match(item) {
+        var kk = (item.kode_kecil || '').toLowerCase();
+        var sku = (item.sku || '').toLowerCase();
+        var name = (item.name || '').toLowerCase();
+        var kode = (item.kode || '').toLowerCase();
+        return kk.indexOf(query) !== -1 || sku.indexOf(query) !== -1 || name.indexOf(query) !== -1 || kode.indexOf(query) !== -1;
+    }
+
+    var entities = ['DDD','LJBB','MBB','UBB'];
+    entities.forEach(function(ent) {
+        if (!allData[ent]) return;
+        ['warehouse','retail'].forEach(function(stockType) {
+            var items = allData[ent][stockType];
+            if (!items || !items.length) return;
+            items.forEach(function(item) {
+                if (!match(item)) return;
+                var r = ensureKey(item);
+                var total = item.total || 0;
+                if (stockType === 'warehouse') {
+                    r.warehouse[ent] = (r.warehouse[ent] || 0) + total;
+                    r.warehouseTotal += total;
+                    if (item.store_stock) {
+                        Object.keys(item.store_stock).forEach(function(sn) {
+                            if (!r.warehouseStores[ent]) r.warehouseStores[ent] = {};
+                            r.warehouseStores[ent][sn] = (r.warehouseStores[ent][sn] || 0) + item.store_stock[sn];
+                        });
+                    }
+                } else {
+                    r.retail[ent] = (r.retail[ent] || 0) + total;
+                    r.retailTotal += total;
+                    if (item.store_stock) {
+                        Object.keys(item.store_stock).forEach(function(sn) {
+                            if (!r.retailStores[ent]) r.retailStores[ent] = {};
+                            r.retailStores[ent][sn] = (r.retailStores[ent][sn] || 0) + item.store_stock[sn];
+                        });
+                    }
+                }
+            });
+        });
+    });
+
+    if (consignmentStockData && consignmentStockData.data) {
+        consignmentStockData.data.forEach(function(item) {
+            if (!match(item)) return;
+            var ent = (item.entity || '').toUpperCase();
+            var r = ensureKey(item);
+            var total = item.total || 0;
+            r.consignment[ent] = (r.consignment[ent] || 0) + total;
+            r.consignmentTotal += total;
+            if (item.store_stock) {
+                Object.keys(item.store_stock).forEach(function(sn) {
+                    if (!r.consignmentStores[ent]) r.consignmentStores[ent] = {};
+                    r.consignmentStores[ent][sn] = (r.consignmentStores[ent][sn] || 0) + item.store_stock[sn];
+                });
+            }
+        });
+    }
+
+    renderResults(results, query);
+}
+
+function clearSearch() {
+    hideAutocomplete();
+    var input = document.getElementById('skuInput');
+    if (input) input.value = '';
+    var summaryEl = document.getElementById('skuSummary');
+    if (summaryEl) { summaryEl.hidden = true; summaryEl.innerHTML = ''; }
+    var r = document.getElementById('skuResults');
+    if (r) r.innerHTML = '<div class="empty-state"><div class="icon">⌕</div><div class="title">Cari SKU lintas entity</div><div class="sub">Masukkan SKU, Kode Kecil, atau Nama Barang. Hasil mencakup DDD · LJBB · MBB · UBB untuk Warehouse, Retail, dan Consignment.</div></div>';
+}
+
+function renderResults(results, query) {
+    var resultEl = document.getElementById('skuResults');
+    var summaryEl = document.getElementById('skuSummary');
+    if (!resultEl) return;
+
+    var items = Object.values(results);
+    if (items.length === 0) {
+        if (summaryEl) { summaryEl.hidden = true; summaryEl.innerHTML = ''; }
+        resultEl.innerHTML = '<div class="empty-state"><div class="icon">∅</div><div class="title">Tidak ditemukan</div><div class="sub">Tidak ada hasil untuk "' + escHtml(query) + '"</div></div>';
+        return;
+    }
+
+    items.sort(function(a, b) {
+        return (b.warehouseTotal + b.retailTotal + b.consignmentTotal) - (a.warehouseTotal + a.retailTotal + a.consignmentTotal);
+    });
+
+    var totalWH = 0, totalRT = 0, totalCS = 0;
+    items.forEach(function(r) { totalWH += r.warehouseTotal; totalRT += r.retailTotal; totalCS += r.consignmentTotal; });
+    var grandTotal = totalWH + totalRT + totalCS;
+
+    if (summaryEl) {
+        summaryEl.hidden = false;
+        summaryEl.innerHTML =
+            '<div class="kpi-grid">' +
+            '<div class="kpi-card kpi-primary"><div class="kpi-label">SKU Ditemukan</div><div><span class="kpi-value-wrap"><span class="kpi-value tabular">' + fmt(items.length) + '</span></span></div><div class="kpi-sub">Query "' + escHtml(query) + '"</div></div>' +
+            '<div class="kpi-card"><div class="kpi-label">Warehouse</div><div><span class="kpi-value-wrap"><span class="kpi-value tabular">' + fmt(totalWH) + '</span></span></div><div class="kpi-sub">Gabungan 4 entity</div></div>' +
+            '<div class="kpi-card"><div class="kpi-label">Retail</div><div><span class="kpi-value-wrap"><span class="kpi-value tabular">' + fmt(totalRT) + '</span></span></div><div class="kpi-sub">Toko retail</div></div>' +
+            '<div class="kpi-card"><div class="kpi-label">Consignment</div><div><span class="kpi-value-wrap"><span class="kpi-value tabular">' + fmt(totalCS) + '</span></span></div><div class="kpi-sub">Outlet konsinyasi</div></div>' +
+            '<div class="kpi-card"><div class="kpi-label">Grand Total</div><div><span class="kpi-value-wrap"><span class="kpi-value tabular">' + fmt(grandTotal) + '</span></span></div><div class="kpi-sub">Semua lokasi</div></div>' +
+            '</div>';
+    }
+
+    function buildTable(cols, rows, footerCells) {
+        if (!rows.length) return '<div class="table-wrap" style="padding:22px;text-align:center;color:var(--fg-soft);font-size:11.5px;">Tidak ada data</div>';
+        var h = '<div class="table-wrap"><table class="data"><thead><tr>';
+        cols.forEach(function(c) { h += '<th class="' + (c.align === 'right' ? 'right' : (c.align === 'center' ? 'center' : '')) + '"' + (c.width ? ' style="width:' + c.width + '"' : '') + '>' + c.label + '</th>'; });
+        h += '</tr></thead><tbody>';
+        rows.forEach(function(row, i) {
+            h += '<tr>';
+            cols.forEach(function(c) {
+                var val = c.get(row, i);
+                var cls = c.align === 'right' ? 'right' : (c.align === 'center' ? 'center' : (c.strong ? 'strong' : ''));
+                h += '<td class="' + cls + '">' + val + '</td>';
+            });
+            h += '</tr>';
+        });
+        h += '</tbody>';
+        if (footerCells) h += '<tfoot><tr>' + footerCells + '</tr></tfoot>';
+        h += '</table></div>';
+        return h;
+    }
+
+    var html = '<div style="font-size:11.5px;color:var(--fg-soft);margin-bottom:10px;">Ditemukan <strong style="color:var(--fg)">' + items.length + ' SKU</strong> untuk "<strong style="color:var(--fg)">' + escHtml(query) + '</strong>"</div>';
+
+    items.forEach(function(r) {
+        var total = r.warehouseTotal + r.retailTotal + r.consignmentTotal;
+        html += '<div class="result-card">';
+        html += '<div class="result-head">';
+        html += '<span class="result-kode">' + escHtml((r.kode || r.kode_kecil || '—').toUpperCase()) + '</span>';
+        html += '<span class="result-name">' + escHtml(r.name || '—') + '</span>';
+        if (r.series || r.tipe || r.tier) {
+            var tag = [r.series, r.tipe, r.tier].filter(Boolean).join(' · ');
+            html += '<span class="result-tag">' + escHtml(tag) + '</span>';
+        }
+        if (r.size) html += '<span class="result-tag">Size ' + escHtml(r.size) + '</span>';
+        html += '<span class="result-total">Total ' + fmt(total) + '</span>';
+        html += '</div>';
+
+        // Collect rows for 4 tables
+        var entities = ['DDD','LJBB','MBB','UBB'];
+        var globalRows = [], sumWh = 0, sumRt = 0, sumCs = 0;
+        entities.forEach(function(ent) {
+            var wh = r.warehouse[ent] || 0, rt = r.retail[ent] || 0, cs = r.consignment[ent] || 0;
+            var tot = wh + rt + cs;
+            if (tot > 0) { globalRows.push({ entity: ent, wh: wh, retail: rt, consign: cs, total: tot }); sumWh += wh; sumRt += rt; sumCs += cs; }
+        });
+        globalRows.sort(function(a, b) { return b.total - a.total; });
+
+        var whRows = [];
+        Object.keys(r.warehouseStores || {}).forEach(function(ent) {
+            var stores = r.warehouseStores[ent] || {};
+            Object.keys(stores).forEach(function(sn) { if (stores[sn] > 0) whRows.push({ name: sn, entity: ent, qty: stores[sn] }); });
+        });
+        whRows.sort(function(a,b) { return b.qty - a.qty; });
+
+        var rtRows = [];
+        Object.keys(r.retailStores || {}).forEach(function(ent) {
+            var stores = r.retailStores[ent] || {};
+            Object.keys(stores).forEach(function(sn) { if (stores[sn] > 0) rtRows.push({ name: sn, area: getAreaFromStore(sn), entity: ent, qty: stores[sn] }); });
+        });
+        rtRows.sort(function(a,b) { return b.qty - a.qty; });
+
+        var csRows = [];
+        Object.keys(r.consignmentStores || {}).forEach(function(ent) {
+            var stores = r.consignmentStores[ent] || {};
+            Object.keys(stores).forEach(function(sn) { if (stores[sn] > 0) csRows.push({ name: sn, area: getAreaFromStore(sn), entity: ent, qty: stores[sn] }); });
+        });
+        csRows.sort(function(a,b) { return b.qty - a.qty; });
+
+        html += '<div class="table-grid">';
+
+        // Table 1 — Stock Summary
+        var sumTotal = sumWh + sumRt + sumCs;
+        html += '<div class="table-block">';
+        html += '<div class="table-block-title' + (globalRows.length ? '' : ' empty') + '">Ringkasan Stok</div>';
+        html += buildTable(
+            [
+                { label: '#', align: 'center', width: '36px', get: function(_, i) { return i + 1; } },
+                { label: 'Entity', get: function(x) { return '<strong>' + escHtml(x.entity) + '</strong>'; }, strong: true },
+                { label: 'Warehouse', align: 'right', get: function(x) { return x.wh > 0 ? fmt(x.wh) : '—'; } },
+                { label: 'Retail', align: 'right', get: function(x) { return x.retail > 0 ? fmt(x.retail) : '—'; } },
+                { label: 'Consign', align: 'right', get: function(x) { return x.consign > 0 ? fmt(x.consign) : '—'; } },
+                { label: 'Total', align: 'right', get: function(x) { return fmt(x.total); } }
+            ],
+            globalRows,
+            globalRows.length ? '<td colspan="2" class="strong">TOTAL</td><td class="right">' + (sumWh > 0 ? fmt(sumWh) : '—') + '</td><td class="right">' + (sumRt > 0 ? fmt(sumRt) : '—') + '</td><td class="right">' + (sumCs > 0 ? fmt(sumCs) : '—') + '</td><td class="right">' + fmt(sumTotal) + '</td>' : null
+        );
+        html += '</div>';
+
+        // Table 2 — Warehouse
+        html += '<div class="table-block">';
+        html += '<div class="table-block-title' + (whRows.length ? '' : ' empty') + '">Warehouse Detail</div>';
+        html += buildTable(
+            [
+                { label: '#', align: 'center', width: '36px', get: function(_, i) { return i + 1; } },
+                { label: 'Warehouse', get: function(x) { return escHtml(x.name); }, strong: true },
+                { label: 'Entity', get: function(x) { return escHtml(x.entity); } },
+                { label: 'Qty', align: 'right', get: function(x) { return fmt(x.qty); } }
+            ],
+            whRows
+        );
+        html += '</div>';
+
+        // Table 3 — Retail
+        html += '<div class="table-block">';
+        html += '<div class="table-block-title' + (rtRows.length ? '' : ' empty') + '">Retail Detail</div>';
+        html += buildTable(
+            [
+                { label: '#', align: 'center', width: '36px', get: function(_, i) { return i + 1; } },
+                { label: 'Toko', get: function(x) { return escHtml(x.name); }, strong: true },
+                { label: 'Area', get: function(x) { return escHtml(x.area); } },
+                { label: 'Ent.', get: function(x) { return escHtml(x.entity); } },
+                { label: 'Qty', align: 'right', get: function(x) { return fmt(x.qty); } }
+            ],
+            rtRows
+        );
+        html += '</div>';
+
+        // Table 4 — Consignment
+        html += '<div class="table-block">';
+        html += '<div class="table-block-title' + (csRows.length ? '' : ' empty') + '">Consignment Detail</div>';
+        html += buildTable(
+            [
+                { label: '#', align: 'center', width: '36px', get: function(_, i) { return i + 1; } },
+                { label: 'Outlet', get: function(x) { return escHtml(x.name); }, strong: true },
+                { label: 'Area', get: function(x) { return escHtml(x.area); } },
+                { label: 'Ent.', get: function(x) { return escHtml(x.entity); } },
+                { label: 'Qty', align: 'right', get: function(x) { return fmt(x.qty); } }
+            ],
+            csRows
+        );
+        html += '</div>';
+
+        html += '</div></div>'; // /.table-grid /.result-card
+    });
+
+    resultEl.innerHTML = html;
+}
+
+document.addEventListener('DOMContentLoaded', loadDashboardData);
+</script>
+</body>
+</html>
